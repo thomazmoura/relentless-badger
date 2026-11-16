@@ -1,20 +1,27 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { formatDateTime } from '../../core/domain/format';
-import { DoneEarlierCandidates } from '../../core/domain/models';
+import { DoneEarlierCandidates, openStartedBefore } from '../../core/domain/models';
 import { I18n } from '../../core/i18n/i18n.service';
 
 export interface DoneEarlierData {
   readonly atMillis: number;
   readonly candidates: DoneEarlierCandidates;
   readonly use24Hour: boolean;
+  readonly loadCandidates: (atMillis: number) => Promise<DoneEarlierCandidates>;
 }
 
-/** The ticked ids, or 'change' to go back and pick another moment. */
-export type DoneEarlierResult =
-  { readonly openIds: string[]; readonly completedIds: string[] } | 'change';
+/** The edited moment and the visible ticked ids. */
+export type DoneEarlierResult = {
+  readonly atMillis: number;
+  readonly openIds: string[];
+  readonly completedIds: string[];
+};
 
 /**
  * Second step of "mark done earlier": with the moment picked, tick everything
@@ -24,18 +31,44 @@ export type DoneEarlierResult =
  */
 @Component({
   selector: 'app-done-earlier-dialog',
-  imports: [MatButtonModule, MatCheckboxModule, MatDialogModule],
+  imports: [
+    FormsModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatDialogModule,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h2 mat-dialog-title>{{ s().doneEarlierAt(format(data.atMillis)) }}</h2>
+    <h2 mat-dialog-title>{{ s().doneEarlierAt(format(atMillis())) }}</h2>
     <mat-dialog-content>
-      <button matButton [mat-dialog-close]="'change'">{{ s().changeMoment }}</button>
-      @if (data.candidates.open.length === 0 && data.candidates.completed.length === 0) {
+      <mat-form-field appearance="outline" class="field">
+        <mat-label>{{ s().completionTime }}</mat-label>
+        <input
+          matInput
+          type="datetime-local"
+          [ngModel]="momentValue()"
+          (ngModelChange)="changeMoment($event)"
+        />
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="field">
+        <mat-label>{{ s().remindersStartedBefore }}</mat-label>
+        <input
+          matInput
+          type="datetime-local"
+          [attr.aria-description]="s().anyStartTime"
+          [ngModel]="cutoffValue()"
+          (ngModelChange)="cutoffValue.set($event)"
+        />
+        <mat-hint>{{ s().remindersStartedBeforeHint }}</mat-hint>
+      </mat-form-field>
+      @if (visibleOpen().length === 0 && candidates().completed.length === 0) {
         <p>{{ s().nothingToMark }}</p>
       }
-      @if (data.candidates.open.length > 0) {
+      @if (visibleOpen().length > 0) {
         <h3 class="section">{{ s().doneEarlierOpen }}</h3>
-        @for (task of data.candidates.open; track task.id) {
+        @for (task of visibleOpen(); track task.id) {
           <mat-checkbox
             class="row"
             [checked]="openPicked().has(task.id)"
@@ -45,9 +78,9 @@ export type DoneEarlierResult =
           </mat-checkbox>
         }
       }
-      @if (data.candidates.completed.length > 0) {
+      @if (candidates().completed.length > 0) {
         <h3 class="section">{{ s().doneEarlierAlreadyDone }}</h3>
-        @for (done of data.candidates.completed; track done.id) {
+        @for (done of candidates().completed; track done.id) {
           <mat-checkbox
             class="row"
             [checked]="completedPicked().has(done.id)"
@@ -61,12 +94,20 @@ export type DoneEarlierResult =
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button matButton mat-dialog-close>{{ s().cancel }}</button>
-      <button matButton="filled" [disabled]="count() === 0" [mat-dialog-close]="result()">
+      <button
+        matButton="filled"
+        [disabled]="count() === 0 || loading() || !valid()"
+        [mat-dialog-close]="result()"
+      >
         {{ s().markNDone(count()) }}
       </button>
     </mat-dialog-actions>
   `,
   styles: `
+    .field {
+      display: block;
+      margin-bottom: 16px;
+    }
     .section {
       margin: 16px 0 4px;
       font: var(--mat-sys-title-small);
@@ -86,13 +127,53 @@ export class DoneEarlierDialog {
   readonly s = inject(I18n).strings;
   readonly data = inject<DoneEarlierData>(MAT_DIALOG_DATA);
 
+  readonly atMillis = signal(this.data.atMillis);
+  readonly momentValue = signal(localDateTime(this.data.atMillis));
+  readonly cutoffValue = signal('');
+  readonly candidates = signal(this.data.candidates);
+  readonly loading = signal(false);
+  readonly valid = computed(
+    () =>
+      Number.isFinite(Date.parse(this.momentValue())) &&
+      (!this.cutoffValue() || Number.isFinite(Date.parse(this.cutoffValue()))),
+  );
+  readonly visibleOpen = computed(() =>
+    openStartedBefore(
+      this.candidates(),
+      this.cutoffValue() ? Date.parse(this.cutoffValue()) : null,
+    ),
+  );
   readonly openPicked = signal<ReadonlySet<string>>(new Set());
   readonly completedPicked = signal<ReadonlySet<string>>(new Set());
-  readonly count = computed(() => this.openPicked().size + this.completedPicked().size);
   readonly result = computed<DoneEarlierResult>(() => ({
-    openIds: [...this.openPicked()],
-    completedIds: [...this.completedPicked()],
+    atMillis: this.atMillis(),
+    openIds: this.visibleOpen()
+      .filter((task) => this.openPicked().has(task.id))
+      .map((task) => task.id),
+    completedIds: this.candidates()
+      .completed.filter((task) => this.completedPicked().has(task.id))
+      .map((task) => task.id),
   }));
+  readonly count = computed(() => this.result().openIds.length + this.result().completedIds.length);
+  private request = 0;
+
+  async changeMoment(value: string): Promise<void> {
+    this.momentValue.set(value);
+    const request = ++this.request;
+    const at = Date.parse(value);
+    if (!Number.isFinite(at)) return;
+    this.loading.set(true);
+    try {
+      const candidates = await this.data.loadCandidates(at);
+      if (request !== this.request) return;
+      this.atMillis.set(at);
+      this.candidates.set(candidates);
+      this.loading.set(false);
+    } catch {
+      // Keep confirmation disabled until a subsequent refresh succeeds.
+      if (request === this.request) this.loading.set(true);
+    }
+  }
 
   format(millis: number): string {
     return formatDateTime(millis, this.data.use24Hour, undefined, this.s());
@@ -103,4 +184,10 @@ export class DoneEarlierDialog {
     if (!next.delete(id)) next.add(id);
     picked.set(next);
   }
+}
+
+function localDateTime(millis: number): string {
+  const date = new Date(millis);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }

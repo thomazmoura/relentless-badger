@@ -162,8 +162,14 @@ class Strings private constructor(val language: Language) {
 
     val doneEarlier get() = t("Mark done earlier…", "Marcar feitas antes…")
     fun doneEarlierAt(at: String) = t("Done at $at", "Feitas em $at")
+    val date get() = t("Date", "Data")
+    val time get() = t("Time", "Hora")
+    val anyStartTime get() = t("Any start time", "Qualquer horário de início")
+    val completionTime get() = t("Completion date and time", "Data e horário de conclusão")
+    val remindersStartedBefore get() = t("Reminders started before", "Lembretes iniciados antes de")
+    val remindersStartedBeforeHint get() = t("Filters nagging items; recent completions stay visible.", "Filtra itens insistindo; conclusões recentes continuam visíveis.")
     val changeMoment get() = t("Change", "Alterar")
-    val doneEarlierOpen get() = t("Open", "Abertas")
+    val doneEarlierOpen get() = t("Nagging", "Insistindo")
     val doneEarlierAlreadyDone get() = t(
         "Already done — move to this time",
         "Já feitas — mover para este horário",

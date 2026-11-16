@@ -491,9 +491,9 @@ fun MainScreen(
                 atMillis = doneEarlierAt,
                 candidates = candidates,
                 use24Hour = use24Hour,
-                onChangeMoment = { viewModel.doneEarlierPicking = true },
+                loadCandidates = { viewModel.loadDoneEarlierCandidates(it) },
                 onDismiss = { viewModel.closeDoneEarlier() },
-                onConfirm = { openIds, completedIds -> viewModel.markDoneEarlier(openIds, completedIds) },
+                onConfirm = { at, openIds, completedIds -> viewModel.markDoneEarlier(at, openIds, completedIds) },
             )
         }
     }

@@ -285,8 +285,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         doneEarlierCandidates = null
     }
 
-    fun markDoneEarlier(openIds: Collection<String>, completedIds: Collection<String>) {
-        val atMillis = doneEarlierAtMillis ?: return
+    suspend fun loadDoneEarlierCandidates(atMillis: Long) = container.repository.doneEarlierCandidates(atMillis)
+
+    fun markDoneEarlier(atMillis: Long, openIds: Collection<String>, completedIds: Collection<String>) {
         closeDoneEarlier()
         viewModelScope.launch {
             batchConclusion = container.repository.completeTasksAt(atMillis, openIds, completedIds)

@@ -150,16 +150,19 @@ export class TaskRepository {
   }
 
   /**
-   * What can be marked done at `atMillis`: open tasks that already existed then,
-   * and completions within [DONE_EARLIER_WINDOW_MILLIS] of it that could be
-   * moved there. Cancelled ones are left out — they were closed as not done,
-   * and moving them would not make them done.
+   * What can be marked done at `atMillis`: open tasks that already existed then
+   * and are nagging now — a scheduled one isn't owed yet, so ticking it would
+   * only close it early — and completions within [DONE_EARLIER_WINDOW_MILLIS]
+   * of it that could be moved there. Cancelled ones are left out — they were
+   * closed as not done, and moving them would not make them done.
    */
   async doneEarlierCandidates(atMillis: number): Promise<DoneEarlierCandidates> {
     const now = this.timeSource.now();
     const at = Math.min(atMillis, now);
     return {
-      open: (await this.dao.getActive()).filter((task) => task.createdAtMillis <= at),
+      open: (await this.dao.getActive()).filter(
+        (task) => task.createdAtMillis <= at && (task.firstWarningAtMillis ?? 0) <= now,
+      ),
       completed: (
         await this.completedDao.between(
           at - DONE_EARLIER_WINDOW_MILLIS,

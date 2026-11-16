@@ -138,15 +138,19 @@ class TaskRepository(
 
     /**
      * What can be marked done at [atMillis]: open tasks that already existed
-     * then, and completions within [DONE_EARLIER_WINDOW_MILLIS] of it that could
-     * be moved there. Cancelled ones are left out — they were closed as not
-     * done, and moving them would not make them done.
+     * then and are nagging now — a scheduled one isn't owed yet, so ticking it
+     * would only close it early — and completions within
+     * [DONE_EARLIER_WINDOW_MILLIS] of it that could be moved there. Cancelled
+     * ones are left out — they were closed as not done, and moving them would
+     * not make them done.
      */
     suspend fun doneEarlierCandidates(atMillis: Long): DoneEarlierCandidates {
         val now = timeSource.now()
         val at = atMillis.coerceAtMost(now)
         return DoneEarlierCandidates(
-            open = dao.getActive().filter { it.createdAtMillis <= at },
+            open = dao.getActive().filter {
+                it.createdAtMillis <= at && (it.firstWarningAtMillis ?: 0L) <= now
+            },
             completed = completedDao
                 .getBetween(at - DONE_EARLIER_WINDOW_MILLIS, minOf(at + DONE_EARLIER_WINDOW_MILLIS, now + 1))
                 .filter { !it.cancelled },

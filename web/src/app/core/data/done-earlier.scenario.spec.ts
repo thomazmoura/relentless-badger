@@ -1,4 +1,4 @@
-import { batchCount, recurrenceOf } from '../domain/models';
+import { batchCount, openStartedBefore, recurrenceOf } from '../domain/models';
 import { toIsoInstant } from '../domain/time';
 import { BadgerScenario, MINUTE } from '../testing/badger-scenario';
 
@@ -27,6 +27,31 @@ describe('marking things done at an earlier moment', () => {
       candidates.completed.map((row) => row.title),
       'cancelled and long-past completions are left out',
     ).toEqual(['stretch']);
+  });
+
+  it('scheduled tasks that have not started nagging are not offered', async () => {
+    const start = badger.clock.now();
+    await badger.givenSyncedTask('water plants');
+    await badger.whenTaskCreated('stretch', start + 300 * MINUTE);
+    await badger.whenTaskCreated('dentist', start + day);
+    badger.whenTimeAdvancesMinutes(600); // stretch has begun nagging since; the dentist hasn't
+
+    const candidates = await badger.repository.doneEarlierCandidates(start + 60 * MINUTE);
+
+    expect(candidates.open.map((task) => task.title).sort()).toEqual(['stretch', 'water plants']);
+  });
+
+  it('the start cutoff uses reminder time, excludes the boundary and can be cleared', async () => {
+    const start = badger.clock.now();
+    await badger.whenTaskCreated('early', start + 60 * MINUTE);
+    await badger.whenTaskCreated('boundary', start + 120 * MINUTE);
+    await badger.whenTaskCreated('later', start + 180 * MINUTE);
+    badger.whenTimeAdvancesMinutes(600);
+    const candidates = await badger.repository.doneEarlierCandidates(start + 300 * MINUTE);
+    expect(openStartedBefore(candidates, start + 120 * MINUTE).map(task => task.title)).toEqual(['early']);
+    expect(openStartedBefore(candidates, null)).toHaveLength(3);
+    const legacy = { ...candidates.open[0], firstWarningAtMillis: null, createdAtMillis: start, initialDelayMinutes: 120 };
+    expect(openStartedBefore({ open: [legacy], completed: [] }, start + 120 * MINUTE)).toEqual([]);
   });
 
   it('marking open tasks done earlier credits each at the moment, and a recurring one still recurs', async () => {

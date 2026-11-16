@@ -84,12 +84,18 @@ export const DONE_EARLIER_WINDOW_MILLIS = 48 * 60 * 60_000;
 
 /**
  * What `TaskRepository.doneEarlierCandidates` offers for marking done at one
- * earlier moment: open tasks that already existed then, and recent completions
+ * earlier moment: nagging tasks that already existed then, and recent completions
  * whose moment can be moved to it.
  */
 export interface DoneEarlierCandidates {
   readonly open: OpenTask[];
   readonly completed: CompletedTask[];
+}
+
+/** Filter by the original reminder start, unaffected by snoozes. */
+export function openStartedBefore(candidates: DoneEarlierCandidates, cutoffMillis: number | null): OpenTask[] {
+  return candidates.open.filter(task => cutoffMillis === null ||
+    (task.firstWarningAtMillis ?? task.createdAtMillis + task.initialDelayMinutes * 60_000) < cutoffMillis);
 }
 
 /**

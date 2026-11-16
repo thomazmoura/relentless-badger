@@ -37,6 +37,33 @@ class DoneEarlierScenarios : ScenarioTest() {
     }
 
     @Test
+    fun `scheduled tasks that have not started nagging are not offered`() = scenario {
+        val start = clock.now()
+        givenSyncedTask("water plants")
+        whenTaskCreated("stretch", firstWarningAtMillis = start + 300 * BadgerScenario.MINUTE)
+        whenTaskCreated("dentist", firstWarningAtMillis = start + day)
+        whenTimeAdvancesMinutes(600) // stretch has begun nagging since; the dentist hasn't
+
+        val candidates = repository.doneEarlierCandidates(start + 60 * BadgerScenario.MINUTE)
+
+        assertEquals(listOf("stretch", "water plants"), candidates.open.map { it.title }.sorted())
+    }
+
+    @Test
+    fun `the start cutoff uses reminder time excludes the boundary and can be cleared`() = scenario {
+        val start = clock.now()
+        whenTaskCreated("early", firstWarningAtMillis = start + 60 * BadgerScenario.MINUTE)
+        whenTaskCreated("boundary", firstWarningAtMillis = start + 120 * BadgerScenario.MINUTE)
+        whenTaskCreated("later", firstWarningAtMillis = start + 180 * BadgerScenario.MINUTE)
+        whenTimeAdvancesMinutes(600)
+        val candidates = repository.doneEarlierCandidates(start + 300 * BadgerScenario.MINUTE)
+        assertEquals(listOf("early"), candidates.openStartedBefore(start + 120 * BadgerScenario.MINUTE).map { it.title })
+        assertEquals(3, candidates.openStartedBefore(null).size)
+        val legacy = candidates.open.first().copy(firstWarningAtMillis = null, createdAtMillis = start, initialDelayMinutes = 120)
+        assertTrue(candidates.copy(open = listOf(legacy)).openStartedBefore(start + 120 * BadgerScenario.MINUTE).isEmpty())
+    }
+
+    @Test
     fun `marking open tasks done earlier credits each at the moment, and a recurring one still recurs`() =
         scenario {
             val doneAt = clock.now()

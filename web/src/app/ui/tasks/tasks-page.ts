@@ -420,33 +420,31 @@ export class TasksPage {
    * by the repository, like a single backdated completion.
    */
   async doneEarlier(): Promise<void> {
-    let initialMillis = this.state.nowMillis();
-    for (;;) {
-      const picked = await this.dialog
-        .open(DateTimePickerDialog, {
-          data: {
-            title: this.s().doneEarlier,
-            initialMillis,
-            maxMillis: this.state.nowMillis(),
-          },
-        })
-        .afterClosed()
-        .toPromise();
-      if (typeof picked !== 'number') return;
-      const candidates = await this.state.doneEarlierCandidates(picked);
-      const result = (await this.dialog
-        .open(DoneEarlierDialog, {
-          data: { atMillis: picked, candidates, use24Hour: this.use24Hour },
-        })
-        .afterClosed()
-        .toPromise()) as DoneEarlierResult | undefined;
-      if (result === 'change') {
-        initialMillis = picked;
-        continue;
-      }
-      if (result) await this.state.markDoneEarlier(picked, result.openIds, result.completedIds);
-      return;
-    }
+    const picked = await this.dialog
+      .open(DateTimePickerDialog, {
+        data: {
+          title: this.s().doneEarlier,
+          initialMillis: this.state.nowMillis(),
+          maxMillis: this.state.nowMillis(),
+        },
+      })
+      .afterClosed()
+      .toPromise();
+    if (typeof picked !== 'number') return;
+    const candidates = await this.state.doneEarlierCandidates(picked);
+    const result = await this.dialog
+      .open<DoneEarlierDialog, unknown, DoneEarlierResult>(DoneEarlierDialog, {
+        data: {
+          atMillis: picked,
+          candidates,
+          use24Hour: this.use24Hour,
+          loadCandidates: (at: number) => this.state.doneEarlierCandidates(at),
+        },
+      })
+      .afterClosed()
+      .toPromise();
+    if (result)
+      await this.state.markDoneEarlier(result.atMillis, result.openIds, result.completedIds);
   }
 
   private async openWaitOptions(task: OpenTask): Promise<void> {

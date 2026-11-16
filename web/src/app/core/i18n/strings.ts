@@ -148,8 +148,12 @@ export function stringsFor(language: Language) {
 
     doneEarlier: t('Mark done earlier…', 'Marcar feitas antes…'),
     doneEarlierAt: (at: string) => t(`Done at ${at}`, `Feitas em ${at}`),
+    anyStartTime: t('Any start time', 'Qualquer horário de início'),
+    completionTime: t('Completion date and time', 'Data e horário de conclusão'),
+    remindersStartedBefore: t('Reminders started before', 'Lembretes iniciados antes de'),
+    remindersStartedBeforeHint: t('Filters nagging items; recent completions stay visible.', 'Filtra itens insistindo; conclusões recentes continuam visíveis.'),
     changeMoment: t('Change', 'Alterar'),
-    doneEarlierOpen: t('Open', 'Abertas'),
+    doneEarlierOpen: t('Nagging', 'Insistindo'),
     doneEarlierAlreadyDone: t(
       'Already done — move to this time',
       'Já feitas — mover para este horário',

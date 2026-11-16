@@ -12,13 +12,18 @@ const val DONE_EARLIER_WINDOW_MILLIS = 48 * 60 * 60_000L
 
 /**
  * What [TaskRepository.doneEarlierCandidates] offers for marking done at one
- * earlier moment: open tasks that already existed then, and recent completions
+ * earlier moment: nagging tasks that already existed then, and recent completions
  * whose moment can be moved to it.
  */
 data class DoneEarlierCandidates(
     val open: List<OpenTaskEntity>,
     val completed: List<CompletedTaskEntity>,
-)
+) {
+    fun openStartedBefore(cutoffMillis: Long?): List<OpenTaskEntity> = open.filter {
+        cutoffMillis == null ||
+            (it.firstWarningAtMillis ?: (it.createdAtMillis + it.initialDelayMinutes * 60_000L)) < cutoffMillis
+    }
+}
 
 /**
  * Receipt for [TaskRepository.completeTasksAt], given to
