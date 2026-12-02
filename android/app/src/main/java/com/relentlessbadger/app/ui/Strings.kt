@@ -328,6 +328,25 @@ class Strings private constructor(val language: Language) {
     val signOut get() = t("Sign out", "Sair")
     val changeServerUrl get() = t("Change server URL", "Alterar URL do servidor")
     val sendTestNotification get() = t("Send test notification", "Enviar notificação de teste")
+    val multipleRings get() = t("Multiple rings", "Vários toques")
+    val ringsNone get() = t("None", "Nenhum")
+    val ringsFixed get() = t("Fixed", "Fixo")
+    val ringsDynamic get() = t("Dynamic", "Dinâmico")
+    val multipleRingsIntro get() = t(
+        "Posts each reminder several times in a row, a second apart. A paired watch " +
+            "buzzes once per post, so it buzzes several times.",
+        "Envia cada lembrete várias vezes seguidas, com um segundo de intervalo. " +
+            "Um relógio pareado vibra uma vez por envio, então vibra várias vezes.",
+    )
+    val ringsPerReminder get() = t("Rings per reminder", "Toques por lembrete")
+    val ringsAtFirst get() = t("Rings at first", "Toques no início")
+    val ringsAtMost get() = t("Rings at most", "Toques no máximo")
+    val ringsDynamicHint get() = t(
+        "One more ring each time the task is snoozed, up to the maximum. " +
+            "A repeating task starts over at each occurrence.",
+        "Um toque a mais a cada vez que a tarefa é adiada, até o máximo. " +
+            "Uma tarefa recorrente recomeça a cada ocorrência.",
+    )
     val noCrashes get() = t("No crashes recorded", "Nenhuma falha registrada")
     fun crashesRecorded(count: Int, latest: String) = if (count == 1) {
         t("1 crash recorded, latest $latest", "1 falha registrada, a última em $latest")

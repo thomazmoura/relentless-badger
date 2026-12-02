@@ -12,19 +12,24 @@ export interface ReminderScheduler {
   schedule(task: OpenTask): void;
   cancel(taskId: string): void;
   dismissNotification(taskId: string): void;
-  /** sound is what the nag rings with; language is what it reads in. */
+  /**
+   * sound is what the nag rings with; language is what it reads in. It is
+   * posted rings times, a ring interval apart.
+   */
   showReminder(
     task: OpenTask,
     defaultWaitMinutes: number,
     sound: NotificationSound,
     language: Language,
+    rings: number,
   ): void;
 
-  /** Posts the reminder-shaped notification behind the Advanced settings button. */
+  /** Posts the reminder-shaped notification behind the Advanced settings button, rings times. */
   showTestNotification(
     defaultWaitMinutes: number,
     sound: NotificationSound,
     language: Language,
+    rings: number,
   ): void;
 }
 

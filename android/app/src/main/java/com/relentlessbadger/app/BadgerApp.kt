@@ -26,6 +26,7 @@ class AppContainer(context: Context, val crashLog: CrashLog) {
             BadgerDb.MIGRATION_4_5, BadgerDb.MIGRATION_5_6,
             BadgerDb.MIGRATION_6_7, BadgerDb.MIGRATION_7_8,
             BadgerDb.MIGRATION_8_9,
+            BadgerDb.MIGRATION_9_10,
         )
         .build()
     val taskDao = db.openTaskDao()

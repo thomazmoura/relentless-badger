@@ -7,6 +7,7 @@ import {
   parseLanguagePreference,
   resolveLanguage,
 } from '../domain/language';
+import { MultipleRings, ringsFor } from '../domain/multiple-rings';
 import {
   BatchConclusion,
   CompletedTask,
@@ -119,6 +120,7 @@ export class TaskRepository {
       pendingUpdate: false,
       pendingReopen: false,
       pendingDelete: false,
+      snoozeCount: 0,
     };
     await this.dao.upsert(entity);
     this.scheduler.schedule(entity);
@@ -349,6 +351,8 @@ export class TaskRepository {
       pendingCreate: true,
       pendingDone: false,
       pendingUpdate: false,
+      // A new occurrence is a fresh start for dynamic rings.
+      snoozeCount: 0,
     };
     await this.dao.upsert(next);
     this.scheduler.schedule(next);
@@ -471,12 +475,19 @@ export class TaskRepository {
    * interval, recurrence) is untouched, so this defers the nag without
    * rewriting what the task actually is. A time in the past is ignored — it
    * would fire instantly and look like the snooze did nothing.
+   *
+   * Every snooze is counted, so dynamic multiple rings can grow louder the more
+   * a task is put off.
    */
   async snoozeUntil(id: string, atMillis: number): Promise<void> {
     if (atMillis <= this.timeSource.now()) return;
     const task = await this.dao.getById(id);
     if (task === null) return;
-    const next: OpenTask = { ...task, nextFireAtMillis: atMillis };
+    const next: OpenTask = {
+      ...task,
+      nextFireAtMillis: atMillis,
+      snoozeCount: task.snoozeCount + 1,
+    };
     await this.dao.upsert(next);
     this.scheduler.schedule(next);
     this.scheduler.dismissNotification(id);
@@ -495,6 +506,7 @@ export class TaskRepository {
       session.waitMinutes[session.defaultWaitIndex] ?? session.waitMinutes[0],
       parseNotificationSound(session.notificationSound),
       this.languageOf(session),
+      ringsFor(session.multipleRings, task.snoozeCount),
     );
     const next: OpenTask = {
       ...task,
@@ -517,6 +529,8 @@ export class TaskRepository {
       defaultWaitMinutes(session),
       parseNotificationSound(session.notificationSound),
       this.languageOf(session),
+      // As a task that was never snoozed: what a first nag rings like.
+      ringsFor(session.multipleRings, 0),
     );
   }
 
@@ -534,6 +548,14 @@ export class TaskRepository {
    */
   async updateLanguage(language: LanguagePreference): Promise<void> {
     await this.settings.saveLanguage(language);
+  }
+
+  /**
+   * Sets how many times each nag rings from the next one on. Local like the
+   * sound: never flagged dirty, never pushed, never touched by a pull.
+   */
+  async updateMultipleRings(rings: MultipleRings): Promise<void> {
+    await this.settings.saveMultipleRings(rings);
   }
 
   /**
@@ -891,6 +913,7 @@ export function toEntity(dto: TaskDto, nowMillis: number): OpenTask {
     pendingUpdate: false,
     pendingReopen: false,
     pendingDelete: false,
+    snoozeCount: 0,
   };
 }
 

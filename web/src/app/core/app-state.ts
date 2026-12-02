@@ -6,6 +6,7 @@ import { buildMonthEntries, CalendarEntry } from './domain/calendar-entries';
 import { friendlyMessage } from './domain/errors';
 import { rank } from './domain/fuzzy';
 import { LanguagePreference } from './domain/language';
+import { MultipleRings } from './domain/multiple-rings';
 import { I18n } from './i18n/i18n.service';
 import { NotificationSound } from './domain/notification-sound';
 import {
@@ -357,12 +358,14 @@ export class AppState {
     settings: SettingsDto,
     sound: NotificationSound,
     language: LanguagePreference,
+    multipleRings: MultipleRings,
   ): Promise<boolean> {
     let saved = false;
     await this.runBusy(async () => {
       await this.repository.updateSettings(settings);
       await this.repository.updateNotificationSound(sound);
       await this.repository.updateLanguage(language);
+      await this.repository.updateMultipleRings(multipleRings);
       saved = true;
     });
     return saved;

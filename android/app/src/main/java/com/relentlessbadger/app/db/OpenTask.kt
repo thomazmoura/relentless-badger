@@ -26,6 +26,10 @@ import kotlinx.coroutines.flow.Flow
  * null means not recurring; recurUnit is "days" or "weeks"; recurDaysOfWeek is
  * a bitmask (bit 0 = Monday .. bit 6 = Sunday) used only for weeks. Completing
  * an occurrence spawns the next one as a new row sharing the seriesId.
+ *
+ * snoozeCount is how many times this occurrence has been snoozed, which is what
+ * dynamic multiple rings grow with. Local-only like nextFireAtMillis: never
+ * synced, kept across pulls, and zero again on each spawned occurrence.
  */
 @Entity(tableName = "open_tasks")
 data class OpenTaskEntity(
@@ -45,6 +49,7 @@ data class OpenTaskEntity(
     val pendingUpdate: Boolean = false,
     val pendingReopen: Boolean = false,
     val pendingDelete: Boolean = false,
+    val snoozeCount: Int = 0,
 )
 
 @Dao
@@ -125,7 +130,7 @@ interface OpenTaskDao {
 
 @Database(
     entities = [OpenTaskEntity::class, TitleHistoryEntity::class, CompletedTaskEntity::class],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class BadgerDb : RoomDatabase() {
@@ -193,6 +198,13 @@ abstract class BadgerDb : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 // No completion could be moved before v9.
                 db.execSQL("ALTER TABLE completed_tasks ADD COLUMN pendingRetime INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Snoozes went uncounted before v10; every task starts afresh.
+                db.execSQL("ALTER TABLE open_tasks ADD COLUMN snoozeCount INTEGER NOT NULL DEFAULT 0")
             }
         }
 

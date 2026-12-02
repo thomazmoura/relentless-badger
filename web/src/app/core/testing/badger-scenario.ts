@@ -12,6 +12,7 @@ import {
   SettingsDto,
 } from '../domain/models';
 import { LanguagePreference } from '../domain/language';
+import { MultipleRings } from '../domain/multiple-rings';
 import { NotificationSound } from '../domain/notification-sound';
 import {
   FakeBadgerApi,
@@ -116,6 +117,14 @@ export class BadgerScenario {
 
   whenLanguageChosen(language: LanguagePreference): Promise<void> {
     return this.repository.updateLanguage(language);
+  }
+
+  givenMultipleRings(rings: MultipleRings): Promise<void> {
+    return this.repository.updateMultipleRings(rings);
+  }
+
+  whenMultipleRingsChosen(rings: MultipleRings): Promise<void> {
+    return this.repository.updateMultipleRings(rings);
   }
 
   /** A task known to both sides with no pending local changes. */

@@ -8,6 +8,7 @@ import com.relentlessbadger.app.data.Language
 import com.relentlessbadger.app.data.LanguagePreference
 import com.relentlessbadger.app.data.LoginRequest
 import com.relentlessbadger.app.data.LoginResponse
+import com.relentlessbadger.app.data.MultipleRings
 import com.relentlessbadger.app.data.NotificationSound
 import com.relentlessbadger.app.data.SoundStream
 import com.relentlessbadger.app.data.parseQuietRange
@@ -269,12 +270,16 @@ class RecordingReminderScheduler : ReminderScheduler {
     /** The language each test notification was worded in. */
     val testNotificationLanguages = mutableListOf<Language>()
 
+    /** How many times each test notification rang. */
+    val testNotificationRings = mutableListOf<Int>()
+
     data class ShownReminder(
         val task: OpenTaskEntity,
         val defaultWaitMinutes: Int,
         val sound: NotificationSound,
         val stream: SoundStream,
         val language: Language,
+        val rings: Int,
     )
 
     override fun canScheduleExact(): Boolean = true
@@ -292,22 +297,25 @@ class RecordingReminderScheduler : ReminderScheduler {
         dismissed += taskId
     }
 
-    override fun showReminder(
+    override suspend fun showReminder(
         task: OpenTaskEntity,
         defaultWaitMinutes: Int,
         sound: NotificationSound,
         stream: SoundStream,
         language: Language,
+        rings: Int,
     ) {
-        shownReminders += ShownReminder(task, defaultWaitMinutes, sound, stream, language)
+        shownReminders += ShownReminder(task, defaultWaitMinutes, sound, stream, language, rings)
     }
 
-    override fun showTestNotification(
+    override suspend fun showTestNotification(
         defaultWaitMinutes: Int,
         sound: NotificationSound,
         stream: SoundStream,
         language: Language,
+        rings: Int,
     ) {
+        testNotificationRings += rings
         testNotifications += defaultWaitMinutes
         testNotificationSounds += sound
         testNotificationStreams += stream
@@ -332,6 +340,7 @@ class FakeSettingsStore : SettingsStore {
     var notificationSound: NotificationSound = NotificationSound.SystemDefault
     var soundStream = SoundStream.Notification
     var language = LanguagePreference.System
+    var multipleRings = MultipleRings()
     var dirty = false
     var baseUrl = "http://badger.test"
 
@@ -350,6 +359,7 @@ class FakeSettingsStore : SettingsStore {
         notificationSound = notificationSound,
         soundStream = soundStream,
         language = language,
+        multipleRings = multipleRings,
     )
 
     override suspend fun saveBaseUrl(baseUrl: String) {
@@ -382,6 +392,10 @@ class FakeSettingsStore : SettingsStore {
 
     override suspend fun saveLanguage(language: LanguagePreference) {
         this.language = language
+    }
+
+    override suspend fun saveMultipleRings(rings: MultipleRings) {
+        multipleRings = rings
     }
 
     override suspend fun markSettingsDirty() {

@@ -1,5 +1,6 @@
 package com.relentlessbadger.app.notify
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -13,11 +14,13 @@ import androidx.core.app.NotificationManagerCompat
 import com.relentlessbadger.app.MainActivity
 import com.relentlessbadger.app.R
 import com.relentlessbadger.app.data.Language
+import com.relentlessbadger.app.data.RING_INTERVAL_MILLIS
 import com.relentlessbadger.app.data.NotificationSound
 import com.relentlessbadger.app.data.SoundStream
 import com.relentlessbadger.app.db.OpenTaskEntity
 import com.relentlessbadger.app.ui.Strings
 import com.relentlessbadger.app.ui.formatDuration
+import kotlinx.coroutines.delay
 
 object Notifications {
     const val CHANNEL_ID = "task_reminders"
@@ -126,13 +129,14 @@ object Notifications {
      * one-tap snooze by [defaultWaitMinutes], an "Other…" button that opens the
      * app on the full list of configured waits, and Done.
      */
-    fun showReminder(
+    suspend fun showReminder(
         context: Context,
         task: OpenTaskEntity,
         defaultWaitMinutes: Int,
         sound: NotificationSound,
         stream: SoundStream,
         language: Language,
+        rings: Int,
     ) {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         val s = Strings.of(language)
@@ -175,11 +179,7 @@ object Notifications {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
 
-        try {
-            NotificationManagerCompat.from(context).notify(task.id.hashCode(), notification)
-        } catch (_: SecurityException) {
-            // POST_NOTIFICATIONS revoked mid-flight; nothing else to do.
-        }
+        ring(context, task.id.hashCode(), notification, rings)
     }
 
     /**
@@ -187,12 +187,13 @@ object Notifications {
      * buttons, so what lands on the watch is representative of a real nag. The
      * buttons only dismiss it — there is no task behind them to complete.
      */
-    fun showTestNotification(
+    suspend fun showTestNotification(
         context: Context,
         defaultWaitMinutes: Int,
         sound: NotificationSound,
         stream: SoundStream,
         language: Language,
+        rings: Int,
     ) {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         val s = Strings.of(language)
@@ -217,12 +218,37 @@ object Notifications {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
 
-        try {
-            NotificationManagerCompat.from(context).notify(TEST_NOTIFICATION_ID.hashCode(), notification)
-        } catch (_: SecurityException) {
-            // POST_NOTIFICATIONS revoked mid-flight; nothing else to do.
+        ring(context, TEST_NOTIFICATION_ID.hashCode(), notification, rings)
+    }
+
+    /**
+     * Posts [notification] [rings] times, [RING_INTERVAL_MILLIS] apart. Only the
+     * first post sounds and vibrates on the phone; the rest are posted as
+     * alert-once updates, which the phone takes silently but a watch bridge
+     * (the QCY app ignores alert flags) still forwards — one buzz on the wrist
+     * per post, without the phone ringing over and over. Stops early once the
+     * notification is gone: the user tapped Done or Wait, or swiped it away,
+     * and more rings would just bring back a nag they already answered.
+     */
+    private suspend fun ring(context: Context, id: Int, notification: Notification, rings: Int) {
+        val manager = NotificationManagerCompat.from(context)
+        val quietRepeat = notification.clone().apply { flags = flags or Notification.FLAG_ONLY_ALERT_ONCE }
+        for (ring in 0 until rings.coerceAtLeast(1)) {
+            if (ring > 0) {
+                delay(RING_INTERVAL_MILLIS)
+                if (!isShowing(context, id)) return
+            }
+            try {
+                manager.notify(id, if (ring == 0) notification else quietRepeat)
+            } catch (_: SecurityException) {
+                // POST_NOTIFICATIONS revoked mid-flight; nothing else to do.
+                return
+            }
         }
     }
+
+    private fun isShowing(context: Context, id: Int): Boolean =
+        context.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == id }
 
     fun cancel(context: Context, taskId: String) {
         NotificationManagerCompat.from(context).cancel(taskId.hashCode())

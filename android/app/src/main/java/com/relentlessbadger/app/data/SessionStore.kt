@@ -38,6 +38,8 @@ data class Session(
     val soundStream: SoundStream = SoundStream.Notification,
     // The language picked in Settings; local to the device, never synced.
     val language: LanguagePreference = LanguagePreference.System,
+    // How many times each nag is posted in a row; local to the device.
+    val multipleRings: MultipleRings = MultipleRings(),
 ) {
     val isSignedIn: Boolean get() = token != null && baseUrl.isNotBlank()
 
@@ -92,6 +94,12 @@ interface SettingsStore {
      * device's user, and a pull must never clobber it.
      */
     suspend fun saveLanguage(language: LanguagePreference)
+
+    /**
+     * How many times each nag rings. Local like the sound: it is tuned to the
+     * watch paired with this phone, and a pull must never clobber it.
+     */
+    suspend fun saveMultipleRings(rings: MultipleRings)
     suspend fun markSettingsDirty()
     suspend fun clearSettingsDirty()
     suspend fun isSettingsDirty(): Boolean
@@ -114,6 +122,10 @@ class SessionStore(private val context: Context) : SettingsStore {
         val NOTIFICATION_SOUND = stringPreferencesKey("notification_sound")
         val SOUND_STREAM = stringPreferencesKey("sound_stream")
         val LANGUAGE = stringPreferencesKey("language")
+        val RING_MODE = stringPreferencesKey("ring_mode")
+        val FIXED_RINGS = intPreferencesKey("fixed_rings")
+        val DYNAMIC_MIN_RINGS = intPreferencesKey("dynamic_min_rings")
+        val DYNAMIC_MAX_RINGS = intPreferencesKey("dynamic_max_rings")
         val SETTINGS_DIRTY = booleanPreferencesKey("settings_dirty")
 
         // Superseded by WAIT_MINUTES. Still read (never written) so an install
@@ -151,6 +163,14 @@ class SessionStore(private val context: Context) : SettingsStore {
             notificationSound = parseNotificationSound(prefs[Keys.NOTIFICATION_SOUND]),
             soundStream = parseSoundStream(prefs[Keys.SOUND_STREAM], prefs[Keys.SOUND_ON_ALARM_STREAM]),
             language = parseLanguagePreference(prefs[Keys.LANGUAGE]),
+            multipleRings = MultipleRings().let { default ->
+                MultipleRings(
+                    mode = RingMode.parse(prefs[Keys.RING_MODE]),
+                    fixedCount = prefs[Keys.FIXED_RINGS] ?: default.fixedCount,
+                    dynamicMin = prefs[Keys.DYNAMIC_MIN_RINGS] ?: default.dynamicMin,
+                    dynamicMax = prefs[Keys.DYNAMIC_MAX_RINGS] ?: default.dynamicMax,
+                )
+            },
         ).also {
             cachedToken = it.token
             cachedBaseUrl = it.baseUrl
@@ -212,6 +232,15 @@ class SessionStore(private val context: Context) : SettingsStore {
 
     override suspend fun saveLanguage(language: LanguagePreference) {
         context.dataStore.edit { it[Keys.LANGUAGE] = language.storageKey }
+    }
+
+    override suspend fun saveMultipleRings(rings: MultipleRings) {
+        context.dataStore.edit {
+            it[Keys.RING_MODE] = rings.mode.storageKey
+            it[Keys.FIXED_RINGS] = rings.fixedCount
+            it[Keys.DYNAMIC_MIN_RINGS] = rings.dynamicMin
+            it[Keys.DYNAMIC_MAX_RINGS] = rings.dynamicMax
+        }
     }
 
     override suspend fun markSettingsDirty() {

@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.relentlessbadger.app.data.BatchConclusion
 import com.relentlessbadger.app.data.ConcludedTask
 import com.relentlessbadger.app.data.LanguagePreference
+import com.relentlessbadger.app.data.MultipleRings
 import com.relentlessbadger.app.data.NotificationSound
 import com.relentlessbadger.app.data.SoundStream
 import com.relentlessbadger.app.data.Recurrence
@@ -134,6 +135,12 @@ class BadgerScenario {
 
     suspend fun whenSoundStreamChosen(stream: SoundStream) =
         repository.updateSoundStream(stream)
+
+    suspend fun givenMultipleRings(rings: MultipleRings) =
+        repository.updateMultipleRings(rings)
+
+    suspend fun whenMultipleRingsChosen(rings: MultipleRings) =
+        repository.updateMultipleRings(rings)
 
     /** A task known to both sides with no pending local changes. */
     suspend fun givenSyncedTask(title: String): OpenTaskEntity {

@@ -1,6 +1,7 @@
 import { Signal } from '@angular/core';
 import { DEFAULT_WAIT_MINUTES, Session, SettingsDto } from '../domain/models';
 import { LanguagePreference } from '../domain/language';
+import { MultipleRings } from '../domain/multiple-rings';
 import { NotificationSound, toStorageString } from '../domain/notification-sound';
 import { BadgerStore } from './local-store';
 
@@ -23,6 +24,11 @@ export interface SettingsStore {
    * browser's user, and a pull must never clobber it.
    */
   saveLanguage(language: LanguagePreference): Promise<void>;
+  /**
+   * How many times each nag rings. Local like the sound: it is tuned to the
+   * watch paired with this device, and a pull must never clobber it.
+   */
+  saveMultipleRings(rings: MultipleRings): Promise<void>;
   markSettingsDirty(): Promise<void>;
   clearSettingsDirty(): Promise<void>;
   isSettingsDirty(): Promise<boolean>;
@@ -66,6 +72,10 @@ export class LocalSessionStore implements SettingsStore {
 
   async saveLanguage(language: LanguagePreference): Promise<void> {
     this.store.patchSession({ language });
+  }
+
+  async saveMultipleRings(rings: MultipleRings): Promise<void> {
+    this.store.patchSession({ multipleRings: { ...rings } });
   }
 
   async markSettingsDirty(): Promise<void> {

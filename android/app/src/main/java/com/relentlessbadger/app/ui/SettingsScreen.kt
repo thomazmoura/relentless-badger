@@ -71,6 +71,8 @@ import com.relentlessbadger.app.data.parseNotificationSound
 import com.relentlessbadger.app.data.parseQuietRange
 import com.relentlessbadger.app.data.toStorageString
 import com.relentlessbadger.app.data.Session
+import com.relentlessbadger.app.data.MultipleRings
+import com.relentlessbadger.app.data.RingMode
 import com.relentlessbadger.app.data.SoundStream
 import kotlinx.coroutines.launch
 
@@ -116,6 +118,11 @@ fun SettingsScreen(
     var soundKey by rememberSaveable { mutableStateOf(session.notificationSound.toStorageString()) }
     var streamName by rememberSaveable { mutableStateOf(session.soundStream.name) }
     var languageName by rememberSaveable { mutableStateOf(session.language.name) }
+    var ringModeKey by rememberSaveable { mutableStateOf(session.multipleRings.mode.storageKey) }
+    var fixedRings by rememberSaveable { mutableIntStateOf(session.multipleRings.fixedCount) }
+    var dynamicMinRings by rememberSaveable { mutableIntStateOf(session.multipleRings.dynamicMin) }
+    var dynamicMaxRings by rememberSaveable { mutableIntStateOf(session.multipleRings.dynamicMax) }
+    val multipleRings = MultipleRings(RingMode.parse(ringModeKey), fixedRings, dynamicMinRings, dynamicMaxRings)
     val sound = parseNotificationSound(soundKey)
     val stream = SoundStream.valueOf(streamName)
     val language = LanguagePreference.valueOf(languageName)
@@ -144,7 +151,8 @@ fun SettingsScreen(
         effectiveQuietHours != session.quietHours ||
         sound != session.notificationSound ||
         stream != session.soundStream ||
-        language != session.language
+        language != session.language ||
+        multipleRings != session.multipleRings
 
     fun undo() {
         initialDelay = session.initialDelayMinutes.toString()
@@ -159,6 +167,10 @@ fun SettingsScreen(
         soundKey = session.notificationSound.toStorageString()
         streamName = session.soundStream.name
         languageName = session.language.name
+        ringModeKey = session.multipleRings.mode.storageKey
+        fixedRings = session.multipleRings.fixedCount
+        dynamicMinRings = session.multipleRings.dynamicMin
+        dynamicMaxRings = session.multipleRings.dynamicMax
     }
 
     fun apply(onDone: () -> Unit) {
@@ -172,6 +184,7 @@ fun SettingsScreen(
             sound,
             stream,
             language,
+            multipleRings,
             onDone = onDone,
         )
     }
@@ -446,6 +459,17 @@ fun SettingsScreen(
                 ) {
                     Text(s.changeServerUrl)
                 }
+
+                Spacer(Modifier.height(16.dp))
+                MultipleRingsSetting(
+                    current = multipleRings,
+                    onChange = {
+                        ringModeKey = it.mode.storageKey
+                        fixedRings = it.fixedCount
+                        dynamicMinRings = it.dynamicMin
+                        dynamicMaxRings = it.dynamicMax
+                    },
+                )
 
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(

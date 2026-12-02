@@ -1,3 +1,5 @@
+import { MultipleRings } from './multiple-rings';
+
 /**
  * The stored shapes. These mirror the Android Room entities field for field so
  * both clients agree on what a task is, and so a row can be handed to the API
@@ -35,6 +37,12 @@ export interface OpenTask {
   readonly pendingUpdate: boolean;
   readonly pendingReopen: boolean;
   readonly pendingDelete: boolean;
+  /**
+   * How many times this occurrence has been snoozed, which dynamic multiple
+   * rings grow with. Local-only like nextFireAtMillis: never synced, kept
+   * across pulls, and zero again on each spawned occurrence.
+   */
+  readonly snoozeCount: number;
 }
 
 /**
@@ -93,9 +101,16 @@ export interface DoneEarlierCandidates {
 }
 
 /** Filter by the original reminder start, unaffected by snoozes. */
-export function openStartedBefore(candidates: DoneEarlierCandidates, cutoffMillis: number | null): OpenTask[] {
-  return candidates.open.filter(task => cutoffMillis === null ||
-    (task.firstWarningAtMillis ?? task.createdAtMillis + task.initialDelayMinutes * 60_000) < cutoffMillis);
+export function openStartedBefore(
+  candidates: DoneEarlierCandidates,
+  cutoffMillis: number | null,
+): OpenTask[] {
+  return candidates.open.filter(
+    (task) =>
+      cutoffMillis === null ||
+      (task.firstWarningAtMillis ?? task.createdAtMillis + task.initialDelayMinutes * 60_000) <
+        cutoffMillis,
+  );
 }
 
 /**
@@ -160,6 +175,8 @@ export interface Session extends SettingsDto {
    * browser, like the sound, and for the same reason never pushed.
    */
   readonly language: string;
+  /** How many times each nag rings. Local to this browser, like the sound. */
+  readonly multipleRings: MultipleRings;
 }
 
 export function isSignedIn(session: Session): boolean {

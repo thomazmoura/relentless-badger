@@ -4,6 +4,7 @@ import { Language } from '../domain/language';
 import { OpenTask } from '../domain/models';
 import { Strings, stringsOf } from '../i18n/strings';
 import { NotificationSound, notificationSoundSource } from '../domain/notification-sound';
+import { RING_INTERVAL_MILLIS } from '../domain/multiple-rings';
 import { ReminderScheduler, TEST_NOTIFICATION_ID } from './reminder-scheduler';
 import { AudioElementSoundPlayer, SoundPlayer } from './sound-player';
 
@@ -34,8 +35,14 @@ export interface NotificationPresenter {
     defaultWaitMinutes: number,
     sound: NotificationSound,
     language: Language,
+    rings: number,
   ): void;
-  showTest(defaultWaitMinutes: number, sound: NotificationSound, language: Language): void;
+  showTest(
+    defaultWaitMinutes: number,
+    sound: NotificationSound,
+    language: Language,
+    rings: number,
+  ): void;
   dismiss(taskId: string): void;
 }
 
@@ -91,16 +98,18 @@ export class WebReminderScheduler implements ReminderScheduler {
     defaultWaitMinutes: number,
     sound: NotificationSound,
     language: Language,
+    rings: number,
   ): void {
-    this.presenter.show(task, defaultWaitMinutes, sound, language);
+    this.presenter.show(task, defaultWaitMinutes, sound, language, rings);
   }
 
   showTestNotification(
     defaultWaitMinutes: number,
     sound: NotificationSound,
     language: Language,
+    rings: number,
   ): void {
-    this.presenter.showTest(defaultWaitMinutes, sound, language);
+    this.presenter.showTest(defaultWaitMinutes, sound, language, rings);
   }
 
   async requestPermission(): Promise<NotificationPermission> {
@@ -193,8 +202,11 @@ export class ServiceWorkerNotificationPresenter implements NotificationPresenter
     defaultWaitMinutes: number,
     sound: NotificationSound,
     language: Language,
+    rings: number,
   ): void {
-    this.post(task.id, task.title, defaultWaitMinutes, sound, stringsOf(language));
+    void this.ring(rings, (again) =>
+      this.post(task.id, task.title, defaultWaitMinutes, sound, stringsOf(language), again),
+    );
   }
 
   /**
@@ -203,52 +215,82 @@ export class ServiceWorkerNotificationPresenter implements NotificationPresenter
    * nothing — App ignores actions carrying the test id, because there is no
    * task behind them to complete.
    */
-  showTest(defaultWaitMinutes: number, sound: NotificationSound, language: Language): void {
+  showTest(
+    defaultWaitMinutes: number,
+    sound: NotificationSound,
+    language: Language,
+    rings: number,
+  ): void {
     const strings = stringsOf(language);
-    this.post(
-      TEST_NOTIFICATION_ID,
-      strings.testNotificationText,
-      defaultWaitMinutes,
-      sound,
-      strings,
+    void this.ring(rings, (again) =>
+      this.post(
+        TEST_NOTIFICATION_ID,
+        strings.testNotificationText,
+        defaultWaitMinutes,
+        sound,
+        strings,
+        again,
+      ),
     );
   }
 
   /**
-   * One line, "Badger: water plants": on a watch or a crowded shade the title
-   * is often all that shows, so the task goes in it and there is no body.
+   * Posts [rings] times, RING_INTERVAL_MILLIS apart. Only the first post makes
+   * a sound; the rest are silent updates, which a watch bridge still forwards —
+   * one buzz on the wrist per post, without the device ringing over and over.
+   * post resolves false once the nag is gone (answered or swiped
+   * away), which ends the rings: more would bring back a nag already handled.
    */
-  private post(
+  private async ring(rings: number, post: (again: boolean) => Promise<boolean>): Promise<void> {
+    for (let ring = 0; ring < Math.max(rings, 1); ring++) {
+      if (ring > 0) await new Promise((resolve) => setTimeout(resolve, RING_INTERVAL_MILLIS));
+      if (!(await post(ring > 0))) return;
+    }
+  }
+
+  /**
+   * "Badger: water plants" as the title, since on a watch or a crowded shade
+   * the title is often all that shows. [again] marks a repeat ring: it only
+   * goes out while the previous post is still showing, and replaces it
+   * silently, with no sound played by the page either. Resolves whether it
+   * posted.
+   */
+  private async post(
     taskId: string,
     title: string,
     defaultWaitMinutes: number,
     sound: NotificationSound,
     strings: Strings,
-  ): void {
-    void this.registration().then(async (registration) => {
-      if (
-        !registration ||
-        typeof Notification === 'undefined' ||
-        Notification.permission !== 'granted'
-      ) {
-        return;
-      }
-      void registration.showNotification(strings.notificationTitle(title), {
-        // Repeats the title on purpose: watch bridges (the QCY app) drop a
-        // notification whose body is empty.
-        body: title,
-        tag: taskId,
-        requireInteraction: true,
-        silent: !(await this.osShouldRing(sound)),
-        data: { taskId, waitMinutes: defaultWaitMinutes },
-        icon: 'icons/icon-192x192.png',
-        badge: 'icons/icon-96x96.png',
-        actions: [
-          { action: 'wait', title: strings.waitFor(formatDuration(defaultWaitMinutes, strings)) },
-          { action: 'done', title: strings.notificationDone },
-        ],
-      } as NotificationOptions);
-    });
+    again: boolean,
+  ): Promise<boolean> {
+    const registration = await this.registration();
+    if (
+      !registration ||
+      typeof Notification === 'undefined' ||
+      Notification.permission !== 'granted'
+    ) {
+      return false;
+    }
+    if (again && (await registration.getNotifications({ tag: taskId })).length === 0) {
+      return false;
+    }
+    await registration.showNotification(strings.notificationTitle(title), {
+      // Repeats the title on purpose: watch bridges (the QCY app) drop a
+      // notification whose body is empty.
+      body: title,
+      tag: taskId,
+      requireInteraction: true,
+      // Short-circuits on a repeat, so the page doesn't play the chosen sound again.
+      silent: again || !(await this.osShouldRing(sound)),
+      data: { taskId, waitMinutes: defaultWaitMinutes },
+      icon: 'icons/icon-192x192.png',
+      badge: 'icons/icon-96x96.png',
+      actions: [
+        { action: 'wait', title: strings.waitFor(formatDuration(defaultWaitMinutes, strings)) },
+        { action: 'done', title: strings.notificationDone },
+      ],
+    } as NotificationOptions);
+    return true;
   }
 
   /**

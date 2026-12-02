@@ -33,18 +33,27 @@ interface ReminderScheduler {
 
     /**
      * [defaultWaitMinutes] backs the notification's one-tap Wait button; [sound]
-     * is what it rings with, on [stream]; [language] is what it reads in.
+     * is what it rings with, on [stream]; [language] is what it reads in. It is
+     * posted [rings] times, a ring interval apart, and only returns after the
+     * last one, so a caller inside a broadcast keeps the device awake throughout.
      */
-    fun showReminder(
+    suspend fun showReminder(
         task: OpenTaskEntity,
         defaultWaitMinutes: Int,
         sound: NotificationSound,
         stream: SoundStream,
         language: Language,
+        rings: Int,
     )
 
-    /** Posts the reminder-shaped notification behind the Advanced settings button. */
-    fun showTestNotification(defaultWaitMinutes: Int, sound: NotificationSound, stream: SoundStream, language: Language)
+    /** Posts the reminder-shaped notification behind the Advanced settings button, [rings] times. */
+    suspend fun showTestNotification(
+        defaultWaitMinutes: Int,
+        sound: NotificationSound,
+        stream: SoundStream,
+        language: Language,
+        rings: Int,
+    )
 }
 
 class AlarmReminderScheduler(private val context: Context) : ReminderScheduler {
@@ -73,23 +82,25 @@ class AlarmReminderScheduler(private val context: Context) : ReminderScheduler {
         Notifications.cancel(context, taskId)
     }
 
-    override fun showReminder(
+    override suspend fun showReminder(
         task: OpenTaskEntity,
         defaultWaitMinutes: Int,
         sound: NotificationSound,
         stream: SoundStream,
         language: Language,
+        rings: Int,
     ) {
-        Notifications.showReminder(context, task, defaultWaitMinutes, sound, stream, language)
+        Notifications.showReminder(context, task, defaultWaitMinutes, sound, stream, language, rings)
     }
 
-    override fun showTestNotification(
+    override suspend fun showTestNotification(
         defaultWaitMinutes: Int,
         sound: NotificationSound,
         stream: SoundStream,
         language: Language,
+        rings: Int,
     ) {
-        Notifications.showTestNotification(context, defaultWaitMinutes, sound, stream, language)
+        Notifications.showTestNotification(context, defaultWaitMinutes, sound, stream, language, rings)
     }
 
     private fun reminderIntent(taskId: String): PendingIntent =

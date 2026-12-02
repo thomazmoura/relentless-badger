@@ -32,6 +32,15 @@ import {
 } from '../../core/domain/language';
 import { MAX_WAITS, SettingsDto } from '../../core/domain/models';
 import {
+  DYNAMIC_MAX_RINGS_RANGE,
+  DYNAMIC_MIN_RINGS_RANGE,
+  FIXED_RINGS_RANGE,
+  MultipleRings,
+  RING_MODES,
+  RingMode,
+  ringOptions,
+} from '../../core/domain/multiple-rings';
+import {
   BUILT_IN_SOUNDS,
   notificationSoundSource,
   parseNotificationSound,
@@ -195,6 +204,50 @@ import { ConfirmDialog } from '../dialogs/confirm-dialog';
           >
             {{ s().changeServerUrl }}
           </button>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ s().multipleRings }}</mat-label>
+            <mat-select [value]="ringMode()" (selectionChange)="ringMode.set($event.value)">
+              @for (mode of ringModes; track mode) {
+                <mat-option [value]="mode">{{ ringModeLabel(mode) }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>{{ s().multipleRingsIntro }}</mat-hint>
+          </mat-form-field>
+          @if (ringMode() === 'fixed') {
+            <mat-form-field appearance="outline">
+              <mat-label>{{ s().ringsPerReminder }}</mat-label>
+              <mat-select [value]="fixedRings()" (selectionChange)="fixedRings.set($event.value)">
+                @for (count of fixedRingOptions; track count) {
+                  <mat-option [value]="count">{{ count }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
+          @if (ringMode() === 'dynamic') {
+            <mat-form-field appearance="outline">
+              <mat-label>{{ s().ringsAtFirst }}</mat-label>
+              <mat-select
+                [value]="dynamicMinRings()"
+                (selectionChange)="dynamicMinRings.set($event.value)"
+              >
+                @for (count of dynamicMinRingOptions; track count) {
+                  <mat-option [value]="count">{{ count }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ s().ringsAtMost }}</mat-label>
+              <mat-select
+                [value]="dynamicMaxRings()"
+                (selectionChange)="dynamicMaxRings.set($event.value)"
+              >
+                @for (count of dynamicMaxRingOptions; track count) {
+                  <mat-option [value]="count">{{ count }}</mat-option>
+                }
+              </mat-select>
+              <mat-hint>{{ s().ringsDynamicHint }}</mat-hint>
+            </mat-form-field>
+          }
           <button
             matButton="outlined"
             class="full"
@@ -334,6 +387,21 @@ export class SettingsPage {
   readonly waits = signal<string[]>(this.session.waitMinutes.map(String));
   readonly defaultWaitIndex = signal(this.session.defaultWaitIndex);
   readonly showAdvanced = signal(false);
+
+  readonly ringModes = RING_MODES;
+  readonly fixedRingOptions = ringOptions(FIXED_RINGS_RANGE);
+  readonly dynamicMinRingOptions = ringOptions(DYNAMIC_MIN_RINGS_RANGE);
+  readonly dynamicMaxRingOptions = ringOptions(DYNAMIC_MAX_RINGS_RANGE);
+  readonly ringMode = signal<RingMode>(this.session.multipleRings.mode);
+  readonly fixedRings = signal(this.session.multipleRings.fixedCount);
+  readonly dynamicMinRings = signal(this.session.multipleRings.dynamicMin);
+  readonly dynamicMaxRings = signal(this.session.multipleRings.dynamicMax);
+  readonly multipleRings = computed<MultipleRings>(() => ({
+    mode: this.ringMode(),
+    fixedCount: this.fixedRings(),
+    dynamicMin: this.dynamicMinRings(),
+    dynamicMax: this.dynamicMaxRings(),
+  }));
   readonly serverUrl = signal(this.session.baseUrl);
 
   readonly crashSummary = signal(this.crashLog.summary());
@@ -362,7 +430,8 @@ export class SettingsPage {
       waits.some((wait, i) => wait !== stored.waitMinutes[i]) ||
       this.defaultWaitIndex() !== stored.defaultWaitIndex ||
       this.draftSound() !== stored.notificationSound ||
-      this.draftLanguage() !== parseLanguagePreference(stored.language)
+      this.draftLanguage() !== parseLanguagePreference(stored.language) ||
+      !sameMultipleRings(this.multipleRings(), stored.multipleRings)
     );
   });
 
@@ -464,6 +533,15 @@ export class SettingsPage {
     this.defaultWaitIndex.set(stored.defaultWaitIndex);
     this.draftSound.set(stored.notificationSound);
     this.draftLanguage.set(parseLanguagePreference(stored.language));
+    this.ringMode.set(stored.multipleRings.mode);
+    this.fixedRings.set(stored.multipleRings.fixedCount);
+    this.dynamicMinRings.set(stored.multipleRings.dynamicMin);
+    this.dynamicMaxRings.set(stored.multipleRings.dynamicMax);
+  }
+
+  ringModeLabel(mode: RingMode): string {
+    const s = this.s();
+    return mode === 'fixed' ? s.ringsFixed : mode === 'dynamic' ? s.ringsDynamic : s.ringsNone;
   }
 
   async apply(): Promise<boolean> {
@@ -481,6 +559,7 @@ export class SettingsPage {
       settings,
       parseNotificationSound(this.draftSound()),
       this.draftLanguage(),
+      this.multipleRings(),
     );
   }
 
@@ -598,4 +677,13 @@ function isPlayable(uri: string): Promise<boolean> {
     audio.onerror = () => resolve(false);
     audio.src = uri;
   });
+}
+
+function sameMultipleRings(a: MultipleRings, b: MultipleRings): boolean {
+  return (
+    a.mode === b.mode &&
+    a.fixedCount === b.fixedCount &&
+    a.dynamicMin === b.dynamicMin &&
+    a.dynamicMax === b.dynamicMax
+  );
 }

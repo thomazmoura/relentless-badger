@@ -15,6 +15,7 @@ import { SettingsStore } from '../data/session-store';
 import { ApiError, NetworkError } from '../domain/errors';
 import { Language, LanguagePreference } from '../domain/language';
 import { OpenTask, Session, SettingsDto } from '../domain/models';
+import { DEFAULT_MULTIPLE_RINGS, MultipleRings } from '../domain/multiple-rings';
 import { NotificationSound, toStorageString } from '../domain/notification-sound';
 import { toIsoInstant } from '../domain/time';
 import { randomUuid } from '../domain/uuid';
@@ -290,6 +291,7 @@ export interface ShownReminder {
   readonly defaultWaitMinutes: number;
   readonly sound: NotificationSound;
   readonly language: Language;
+  readonly rings: number;
 }
 
 export class RecordingReminderScheduler implements ReminderScheduler {
@@ -305,6 +307,8 @@ export class RecordingReminderScheduler implements ReminderScheduler {
   readonly testNotificationLanguages: Language[] = [];
   /** The sound each test notification rang with. */
   readonly testNotificationSounds: NotificationSound[] = [];
+  /** How many times each test notification rang. */
+  readonly testNotificationRings: number[] = [];
 
   schedule(task: OpenTask): void {
     this.scheduled.set(task.id, task.nextFireAtMillis);
@@ -324,15 +328,18 @@ export class RecordingReminderScheduler implements ReminderScheduler {
     defaultWaitMinutes: number,
     sound: NotificationSound,
     language: Language,
+    rings: number,
   ): void {
-    this.shownReminders.push({ task, defaultWaitMinutes, sound, language });
+    this.shownReminders.push({ task, defaultWaitMinutes, sound, language, rings });
   }
 
   showTestNotification(
     defaultWaitMinutes: number,
     sound: NotificationSound,
     language: Language,
+    rings: number,
   ): void {
+    this.testNotificationRings.push(rings);
     this.testNotifications.push(defaultWaitMinutes);
     this.testNotificationLanguages.push(language);
     this.testNotificationSounds.push(sound);
@@ -357,6 +364,7 @@ export class FakeSettingsStore implements SettingsStore {
   };
   notificationSound = 'system';
   language = 'system';
+  multipleRings: MultipleRings = DEFAULT_MULTIPLE_RINGS;
   dirty = false;
   baseUrl = 'http://badger.test';
 
@@ -373,6 +381,7 @@ export class FakeSettingsStore implements SettingsStore {
       settingsDirty: this.dirty,
       notificationSound: this.notificationSound,
       language: this.language,
+      multipleRings: this.multipleRings,
     };
   }
 
@@ -390,6 +399,10 @@ export class FakeSettingsStore implements SettingsStore {
 
   async saveNotificationSound(sound: NotificationSound): Promise<void> {
     this.notificationSound = toStorageString(sound);
+  }
+
+  async saveMultipleRings(rings: MultipleRings): Promise<void> {
+    this.multipleRings = rings;
   }
 
   async markSettingsDirty(): Promise<void> {

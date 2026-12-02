@@ -33,6 +33,7 @@ describe('buildRecurringReport', () => {
     pendingUpdate: false,
     pendingReopen: false,
     pendingDelete: false,
+    snoozeCount: 0,
   });
 
   const daily = recurrenceOf(1, 'days');

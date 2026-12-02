@@ -25,6 +25,7 @@ describe('BadgerStore', () => {
     pendingUpdate: false,
     pendingReopen: false,
     pendingDelete: false,
+    snoozeCount: 0,
     ...overrides,
   });
 
@@ -93,6 +94,7 @@ describe('BadgerStore', () => {
       seriesId: null,
       pendingCreate: false,
       pendingDone: false,
+      snoozeCount: 0,
     });
   });
 

@@ -8,6 +8,7 @@ import {
   Session,
   TitleHistory,
 } from '../domain/models';
+import { DEFAULT_MULTIPLE_RINGS } from '../domain/multiple-rings';
 import { isQuotaExceeded, StorageDriver } from './storage';
 
 /**
@@ -52,6 +53,7 @@ export const EMPTY_SESSION: Session = {
   settingsDirty: false,
   notificationSound: 'system',
   language: 'system',
+  multipleRings: DEFAULT_MULTIPLE_RINGS,
 };
 
 const EMPTY_UI: UiState = { tab: 0, showCancelledInCalendar: false };
@@ -343,5 +345,6 @@ function normalizeOpenTask(row: OpenTask): OpenTask {
     pendingUpdate: row.pendingUpdate ?? false,
     pendingReopen: row.pendingReopen ?? false,
     pendingDelete: row.pendingDelete ?? false,
+    snoozeCount: row.snoozeCount ?? 0,
   };
 }

@@ -42,6 +42,7 @@ describe('buildDailyOverview', () => {
       pendingUpdate: false,
       pendingReopen: false,
       pendingDelete: false,
+      snoozeCount: 0,
     };
   };
 

@@ -151,7 +151,10 @@ export function stringsFor(language: Language) {
     anyStartTime: t('Any start time', 'Qualquer horário de início'),
     completionTime: t('Completion date and time', 'Data e horário de conclusão'),
     remindersStartedBefore: t('Reminders started before', 'Lembretes iniciados antes de'),
-    remindersStartedBeforeHint: t('Filters nagging items; recent completions stay visible.', 'Filtra itens insistindo; conclusões recentes continuam visíveis.'),
+    remindersStartedBeforeHint: t(
+      'Filters nagging items; recent completions stay visible.',
+      'Filtra itens insistindo; conclusões recentes continuam visíveis.',
+    ),
     changeMoment: t('Change', 'Alterar'),
     doneEarlierOpen: t('Nagging', 'Insistindo'),
     doneEarlierAlreadyDone: t(
@@ -276,6 +279,25 @@ export function stringsFor(language: Language) {
     signOut: t('Sign out', 'Sair'),
     changeServerUrl: t('Change server URL', 'Alterar URL do servidor'),
     sendTestNotification: t('Send test notification', 'Enviar notificação de teste'),
+    multipleRings: t('Multiple rings', 'Vários toques'),
+    ringsNone: t('None', 'Nenhum'),
+    ringsFixed: t('Fixed', 'Fixo'),
+    ringsDynamic: t('Dynamic', 'Dinâmico'),
+    multipleRingsIntro: t(
+      'Posts each reminder several times in a row, a second apart. A paired watch ' +
+        'buzzes once per post, so it buzzes several times.',
+      'Envia cada lembrete várias vezes seguidas, com um segundo de intervalo. ' +
+        'Um relógio pareado vibra uma vez por envio, então vibra várias vezes.',
+    ),
+    ringsPerReminder: t('Rings per reminder', 'Toques por lembrete'),
+    ringsAtFirst: t('Rings at first', 'Toques no início'),
+    ringsAtMost: t('Rings at most', 'Toques no máximo'),
+    ringsDynamicHint: t(
+      'One more ring each time the task is snoozed, up to the maximum. ' +
+        'A repeating task starts over at each occurrence.',
+      'Um toque a mais a cada vez que a tarefa é adiada, até o máximo. ' +
+        'Uma tarefa recorrente recomeça a cada ocorrência.',
+    ),
     noCrashes: t('No crashes recorded', 'Nenhuma falha registrada'),
     crashesRecorded: (count: number, latest: string) =>
       count === 1

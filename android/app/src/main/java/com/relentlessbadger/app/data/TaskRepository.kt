@@ -302,6 +302,8 @@ class TaskRepository(
             pendingCreate = true,
             pendingDone = false,
             pendingUpdate = false,
+            // A new occurrence is a fresh start for dynamic rings.
+            snoozeCount = 0,
         )
         dao.upsert(next)
         arm(next)
@@ -369,11 +371,14 @@ class TaskRepository(
      * interval, recurrence) is untouched, so this defers the nag without
      * rewriting what the task actually is. A time in the past is ignored — it
      * would fire instantly and look like the snooze did nothing.
+     *
+     * Every snooze is counted, so dynamic multiple rings can grow louder the
+     * more a task is put off.
      */
     suspend fun snoozeUntil(id: String, atMillis: Long) {
         if (atMillis <= timeSource.now()) return
         val task = dao.getById(id) ?: return
-        val next = task.copy(nextFireAtMillis = atMillis)
+        val next = task.copy(nextFireAtMillis = atMillis, snoozeCount = task.snoozeCount + 1)
         dao.upsert(next)
         arm(next)
         scheduler.dismissNotification(id)
@@ -455,19 +460,25 @@ class TaskRepository(
             scheduler.schedule(task.id, slot)
             return
         }
+        val rings = session.multipleRings.ringsFor(task.snoozeCount)
+        // Anchored on the last ring, so the gap keeps the next task's nag from
+        // landing in the middle of this one's rings.
+        settings.saveLastNotificationAt(now + (rings - 1) * RING_INTERVAL_MILLIS)
+        val next = task.copy(
+            nextFireAtMillis = now + task.repeatIntervalMinutes * 60_000L,
+        )
+        dao.upsert(next)
+        arm(next)
+        // Last, because it suspends through every ring: the row and the next
+        // alarm are already in place, whatever happens meanwhile.
         scheduler.showReminder(
             task,
             session.defaultWaitMinutes,
             session.notificationSound,
             session.soundStream,
             languageOf(session),
+            rings,
         )
-        settings.saveLastNotificationAt(now)
-        val next = task.copy(
-            nextFireAtMillis = now + task.repeatIntervalMinutes * 60_000L,
-        )
-        dao.upsert(next)
-        arm(next)
     }
 
     /**
@@ -486,6 +497,8 @@ class TaskRepository(
             session.notificationSound,
             session.soundStream,
             languageOf(session),
+            // As a task that was never snoozed: what a first nag rings like.
+            session.multipleRings.ringsFor(0),
         )
     }
 
@@ -581,6 +594,14 @@ class TaskRepository(
      */
     suspend fun updateLanguage(language: LanguagePreference) {
         settings.saveLanguage(language)
+    }
+
+    /**
+     * Sets how many times each nag rings from the next one on. Local like the
+     * sound: never flagged dirty, never pushed, never touched by a pull.
+     */
+    suspend fun updateMultipleRings(rings: MultipleRings) {
+        settings.saveMultipleRings(rings)
     }
 
     /**

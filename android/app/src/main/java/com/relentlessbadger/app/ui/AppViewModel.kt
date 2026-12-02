@@ -21,6 +21,7 @@ import com.relentlessbadger.app.data.InvalidServerUrlException
 import com.relentlessbadger.app.data.LanguagePreference
 import com.relentlessbadger.app.data.LoginRequest
 import com.relentlessbadger.app.data.NotificationSound
+import com.relentlessbadger.app.data.MultipleRings
 import com.relentlessbadger.app.data.SoundStream
 import com.relentlessbadger.app.data.QuietRange
 import com.relentlessbadger.app.data.Recurrence
@@ -395,6 +396,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         notificationSound: NotificationSound,
         soundStream: SoundStream,
         language: LanguagePreference,
+        multipleRings: MultipleRings,
         onDone: () -> Unit,
     ) {
         launchBusy {
@@ -409,6 +411,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             container.repository.updateNotificationSound(notificationSound)
             container.repository.updateSoundStream(soundStream)
             container.repository.updateLanguage(language)
+            container.repository.updateMultipleRings(multipleRings)
             onDone()
         }
     }

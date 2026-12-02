@@ -40,6 +40,7 @@ describe('buildMonthEntries', () => {
       pendingUpdate: false,
       pendingReopen: false,
       pendingDelete: false,
+      snoozeCount: 0,
     };
   };
 
