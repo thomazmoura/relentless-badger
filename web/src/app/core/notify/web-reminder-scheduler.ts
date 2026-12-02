@@ -234,6 +234,9 @@ export class ServiceWorkerNotificationPresenter implements NotificationPresenter
         return;
       }
       void registration.showNotification(strings.notificationTitle(title), {
+        // Repeats the title on purpose: watch bridges (the QCY app) drop a
+        // notification whose body is empty.
+        body: title,
         tag: taskId,
         requireInteraction: true,
         silent: !(await this.osShouldRing(sound)),

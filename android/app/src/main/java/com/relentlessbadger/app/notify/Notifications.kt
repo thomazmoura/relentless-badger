@@ -161,9 +161,12 @@ object Notifications {
 
         val notification = NotificationCompat.Builder(context, ensureChannel(context, sound, stream))
             .setSmallIcon(R.drawable.ic_notification)
-            // One line, "Badger: water plants": on a watch or a crowded
-            // shade the title is often all that shows, so the task goes in it.
+            // "Badger: water plants": on a watch or a crowded shade the title is
+            // often all that shows, so the task goes in it. The body repeats it
+            // because watch bridges (the QCY app) silently drop a notification
+            // whose text is empty — never leave the body blank.
             .setContentTitle(s.notificationTitle(task.title))
+            .setContentText(task.title)
             .setContentIntent(openApp)
             .addAction(0, s.waitFor(formatDuration(defaultWaitMinutes, s)), waitIntent)
             .addAction(0, s.notificationOther, otherIntent)
@@ -204,6 +207,7 @@ object Notifications {
         val notification = NotificationCompat.Builder(context, ensureChannel(context, sound, stream))
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(s.notificationTitle(s.testNotificationText))
+            .setContentText(s.testNotificationText)
             .setContentIntent(dismiss)
             .setAutoCancel(true)
             .addAction(0, s.waitFor(formatDuration(defaultWaitMinutes, s)), dismiss)
